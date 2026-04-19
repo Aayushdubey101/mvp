@@ -1,0 +1,15 @@
+# Environment — NEVER commit this
+.env
+
+# uv
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.python-version
+
+# ChromaDB local storage
+chroma_db/
+
+# uv lock (optional to commit, we exclude for simplicity)
+uv.lock

@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MVP — Project Brain</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;700;800&display=swap');
+
+  :root {
+    --bg:        #080c10;
+    --surface:   #0d1117;
+    --border:    #1c2333;
+    --accent:    #00e5a0;
+    --accent2:   #0066ff;
+    --warn:      #ff6b35;
+    --text:      #c9d1d9;
+    --text-dim:  #586069;
+    --text-bright: #f0f6fc;
+    --calls:     #00e5a0;
+    --imports:   #0066ff;
+    --implements:#a855f7;
+    --node-r:    8;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    height: 100vh;
+    display: grid;
+    grid-template-rows: 48px 1fr;
+    grid-template-columns: 260px 1fr 300px;
+    overflow: hidden;
+  }
+
+  /* ── HEADER ── */
+  header {
+    grid-column: 1 / -1;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    gap: 24px;
+  }
+  header .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+  }
+  header .logo span { color: var(--text-dim); font-weight: 400; }
+  header .version {
+    background: var(--border);
+    color: var(--text-dim);
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-size: 10px;
+  }
+  header .status-row {
+    display: flex;
+    gap: 16px;
+    margin-left: auto;
+    align-items: center;
+  }
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    display: inline-block;
+    margin-right: 5px;
+  }
+  .status-dot.online { background: var(--accent); box-shadow: 0 0 6px var(--accent); animation: pulse 2s infinite; }
+  .status-dot.offline { background: var(--warn); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+  .btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    transition: all 0.15s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { border-color: var(--accent); color: var(--accent); }
+  .btn.primary:hover { background: var(--accent); color: var(--bg); }
+
+  /* ── LEFT PANEL ── */
+  .left-panel {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-title {
+    padding: 12px 16px 8px;
+    font-family: 'Syne', sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-dim);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Stats grid */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .stat-cell {
+    background: var(--surface);
+    padding: 12px 14px;
+  }
+  .stat-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--text-bright);
+    line-height: 1;
+  }
+  .stat-label {
+    font-size: 9px;
+    color: var(--text-dim);
+    margin-top: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+
+  /* Project list */
+  .project-list { overflow-y: auto; flex: 1; }
+  .project-item {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .project-item:hover { background: rgba(0,229,160,0.04); }
+  .project-item.active { border-left: 2px solid var(--accent); background: rgba(0,229,160,0.06); }
+  .proj-name {
+    font-weight: 500;
+    color: var(--text-bright);
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .proj-meta {
+    color: var(--text-dim);
+    font-size: 10px;
+    margin-top: 2px;
+  }
+
+  /* Scan input */
+  .scan-section {
+    padding: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .scan-input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    border-radius: 3px;
+    margin-bottom: 6px;
+  }
+  .scan-input:focus { outline: none; border-color: var(--accent); }
+
+  /* ── CENTER PANEL (Graph) ── */
+  .center-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .graph-toolbar {
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .graph-toolbar .title {
+    font-family: 'Syne', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-bright);
+  }
+
+  .legend { display: flex; gap: 12px; margin-left: auto; }
+  .legend-item {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 10px; color: var(--text-dim);
+  }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  #graph-svg {
+    flex: 1;
+    width: 100%;
+    background: var(--bg);
+    background-image:
+      radial-gradient(circle at 20% 30%, rgba(0,229,160,0.03) 0%, transparent 50%),
+      radial-gradient(circle at 80% 70%, rgba(0,102,255,0.03) 0%, transparent 50%),
+      linear-gradient(rgba(28,35,51,0.3) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(28,35,51,0.3) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+  }
+
+  /* ── RIGHT PANEL ── */
+  .right-panel {
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    flex: 1; padding: 10px 8px;
+    font-size: 10px; text-align: center;
+    cursor: pointer; color: var(--text-dim);
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab:hover { color: var(--text); }
+
+  .tab-content { display: none; flex: 1; overflow-y: auto; flex-direction: column; }
+  .tab-content.active { display: flex; }
+
+  /* Task panel */
+  .task-form { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .task-textarea {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    border-radius: 3px;
+    resize: vertical;
+    min-height: 80px;
+  }
+  .task-textarea:focus { outline: none; border-color: var(--accent); }
+  .agent-select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    border-radius: 3px;
+  }
+  .agent-select:focus { outline: none; border-color: var(--accent); }
+
+  /* Activity feed */
+  .activity-feed { padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+  .activity-item {
+    padding: 6px 10px;
+    border-radius: 3px;
+    border-left: 2px solid var(--border);
+    font-size: 10px;
+    line-height: 1.5;
+    animation: slideIn 0.2s ease;
+  }
+  @keyframes slideIn { from { opacity:0; transform:translateX(8px); } to { opacity:1; transform:none; } }
+  .activity-item.info  { border-color: var(--accent2); background: rgba(0,102,255,0.05); }
+  .activity-item.ok    { border-color: var(--accent);  background: rgba(0,229,160,0.05); }
+  .activity-item.warn  { border-color: var(--warn);    background: rgba(255,107,53,0.05); }
+  .activity-item.step  { border-color: var(--text-dim); }
+  .activity-time { color: var(--text-dim); font-size: 9px; }
+
+  /* Result box */
+  .result-box {
+    margin: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px;
+    font-size: 10px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 300px;
+    overflow-y: auto;
+    color: var(--text-bright);
+  }
+
+  /* Error feed */
+  .error-list { padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+  .error-item {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    font-size: 10px;
+  }
+  .error-type { color: var(--warn); font-weight: 500; margin-bottom: 2px; }
+  .error-chunk { color: var(--accent); }
+  .error-file  { color: var(--text-dim); }
+
+  /* Chunk detail */
+  .chunk-detail {
+    padding: 12px;
+    font-size: 10px;
+    line-height: 1.6;
+  }
+  .chunk-detail h3 {
+    font-family: 'Syne', sans-serif;
+    color: var(--accent);
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  .chunk-meta { color: var(--text-dim); margin-bottom: 8px; }
+  .chunk-code {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 8px;
+    white-space: pre-wrap;
+    overflow-x: auto;
+    color: var(--text-bright);
+    max-height: 200px;
+    overflow-y: auto;
+  }
+  .edges-list { margin-top: 10px; }
+  .edge-item {
+    display: flex; gap: 8px; align-items: center;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 10px;
+  }
+  .edge-type-badge {
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 9px;
+    font-weight: 500;
+  }
+
+  /* Loading */
+  .loading {
+    display: flex; align-items: center; justify-content: center;
+    height: 100%; flex-direction: column; gap: 12px;
+    color: var(--text-dim);
+  }
+  .spinner {
+    width: 24px; height: 24px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* Node tooltip */
+  .tooltip {
+    position: fixed;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 10px;
+    pointer-events: none;
+    z-index: 100;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">MVP <span>Project Brain</span></div>
+  <div class="version">v0.3.0</div>
+  <div style="color:var(--text-dim);font-size:10px">
+    <span class="status-dot" id="rust-dot"></span>Rust Core
+  </div>
+  <div style="color:var(--text-dim);font-size:10px">
+    <span class="status-dot" id="brain-dot"></span>Python Brain
+  </div>
+  <div class="status-row">
+    <button class="btn" onclick="refreshAll()">↻ Refresh</button>
+    <button class="btn primary" onclick="buildGraph()">Build Graph</button>
+  </div>
+</header>
+
+<!-- Left Panel -->
+<div class="left-panel">
+  <div class="panel-title">Brain Stats</div>
+  <div class="stats-grid">
+    <div class="stat-cell">
+      <div class="stat-value" id="stat-projects">—</div>
+      <div class="stat-label">Projects</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-value" id="stat-files">—</div>
+      <div class="stat-label">Files</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-value" id="stat-chunks">—</div>
+      <div class="stat-label">Chunks</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-value" id="stat-edges">—</div>
+      <div class="stat-label">Graph Edges</div>
+    </div>
+  </div>
+
+  <div class="panel-title" style="margin-top:0">Projects</div>
+  <div class="project-list" id="project-list">
+    <div style="padding:16px;color:var(--text-dim);font-size:10px">
+      No projects yet.<br>Scan a project below.
+    </div>
+  </div>
+
+  <div class="scan-section">
+    <div class="panel-title" style="padding:0 0 8px;border:none">Scan Project</div>
+    <input class="scan-input" id="scan-path" placeholder="C:/path/to/project" />
+    <button class="btn primary" style="width:100%" onclick="scanProject()">▶ Scan</button>
+  </div>
+</div>
+
+<!-- Center Panel (Graph) -->
+<div class="center-panel">
+  <div class="graph-toolbar">
+    <div class="title">Dependency Graph</div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--calls)"></div>calls</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--imports)"></div>imports</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--implements)"></div>implements</div>
+    </div>
+    <span id="graph-count" style="color:var(--text-dim);font-size:10px;margin-left:8px"></span>
+  </div>
+  <svg id="graph-svg"></svg>
+</div>
+
+<!-- Right Panel -->
+<div class="right-panel">
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('task')">Task</div>
+    <div class="tab" onclick="switchTab('activity')">Activity</div>
+    <div class="tab" onclick="switchTab('errors')">Errors</div>
+    <div class="tab" onclick="switchTab('chunk')">Chunk</div>
+  </div>
+
+  <!-- Task Tab -->
+  <div class="tab-content active" id="tab-task">
+    <div class="task-form">
+      <textarea class="task-textarea" id="task-input" placeholder="Describe the task...&#10;e.g. Add input validation to login function"></textarea>
+      <select class="agent-select" id="agent-select">
+        <option value="coder">coder</option>
+        <option value="debugger">debugger</option>
+        <option value="refactor">refactor</option>
+        <option value="security">security</option>
+      </select>
+      <button class="btn primary" onclick="runTask()">▶ Run Task</button>
+    </div>
+    <div id="task-result" style="flex:1;overflow-y:auto"></div>
+  </div>
+
+  <!-- Activity Tab -->
+  <div class="tab-content" id="tab-activity">
+    <div class="activity-feed" id="activity-feed">
+      <div style="padding:16px;color:var(--text-dim)">Activity will appear here as you use the system.</div>
+    </div>
+  </div>
+
+  <!-- Errors Tab -->
+  <div class="tab-content" id="tab-errors">
+    <div class="error-list" id="error-list">
+      <div style="padding:16px;color:var(--text-dim)">No errors yet.</div>
+    </div>
+  </div>
+
+  <!-- Chunk Detail Tab -->
+  <div class="tab-content" id="tab-chunk">
+    <div id="chunk-detail" class="chunk-detail">
+      <div style="color:var(--text-dim)">Click a node in the graph to inspect it.</div>
+    </div>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const RUST = 'http://127.0.0.1:8080';
+const BRAIN = 'http://127.0.0.1:8000';
+
+let graphData = { nodes: [], edges: [] };
+let simulation = null;
+let activeProjectId = null;
+
+// ── Utilities ─────────────────────────────────────────────────────
+
+async function api(base, path, method='GET', body=null) {
+  try {
+    const opts = { method, headers: {'Content-Type':'application/json'} };
+    if (body) opts.body = JSON.stringify(body);
+    const r = await fetch(base + path, opts);
+    if (!r.ok) throw new Error(await r.text());
+    return await r.json();
+  } catch(e) {
+    log(`API error ${path}: ${e.message}`, 'warn');
+    throw e;
+  }
+}
+
+function log(msg, type='info') {
+  const feed = document.getElementById('activity-feed');
+  const item = document.createElement('div');
+  item.className = `activity-item ${type}`;
+  const now = new Date().toTimeString().slice(0,8);
+  item.innerHTML = `<span class="activity-time">${now}</span>  ${msg}`;
+  if (feed.firstChild?.style?.color) feed.innerHTML = '';
+  feed.prepend(item);
+  // Cap at 50 items
+  while (feed.children.length > 50) feed.removeChild(feed.lastChild);
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    const names = ['task','activity','errors','chunk'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.tab-content').forEach(c => {
+    c.classList.toggle('active', c.id === 'tab-' + name);
+  });
+}
+
+// ── Status checks ─────────────────────────────────────────────────
+
+async function checkStatus() {
+  const rustDot  = document.getElementById('rust-dot');
+  const brainDot = document.getElementById('brain-dot');
+  try {
+    await fetch(RUST + '/health');
+    rustDot.className = 'status-dot online';
+  } catch { rustDot.className = 'status-dot offline'; }
+  try {
+    await fetch(BRAIN + '/health');
+    brainDot.className = 'status-dot online';
+  } catch { brainDot.className = 'status-dot offline'; }
+}
+
+// ── Stats ─────────────────────────────────────────────────────────
+
+async function loadStats() {
+  try {
+    const s = await api(RUST, '/stats');
+    document.getElementById('stat-projects').textContent = s.projects_tracked ?? '—';
+    document.getElementById('stat-files').textContent    = s.files_indexed    ?? '—';
+    document.getElementById('stat-chunks').textContent   = s.chunks_stored    ?? '—';
+    document.getElementById('stat-edges').textContent    = s.graph_edges      ?? '—';
+  } catch {}
+}
+
+// ── Projects ─────────────────────────────────────────────────────
+
+async function loadProjects() {
+  try {
+    const projects = await api(RUST, '/projects');
+    const list = document.getElementById('project-list');
+    if (!projects.length) {
+      list.innerHTML = '<div style="padding:16px;color:var(--text-dim);font-size:10px">No projects yet.</div>';
+      return;
+    }
+    list.innerHTML = projects.map(p => `
+      <div class="project-item ${p.project_id === activeProjectId ? 'active':''}"
+           onclick="switchProject('${p.project_id}')">
+        <div class="proj-name">${p.name}</div>
+        <div class="proj-meta">${p.chunk_count} chunks · ${p.file_count} files</div>
+      </div>`).join('');
+  } catch {}
+}
+
+async function switchProject(pid) {
+  await api(RUST, '/projects/switch', 'POST', { project_id: pid });
+  activeProjectId = pid;
+  log(`Switched to project: ${pid.slice(0,8)}`, 'info');
+  await loadProjects();
+  await loadStats();
+  await loadGraph();
+  await loadErrors();
+}
+
+// ── Scan ──────────────────────────────────────────────────────────
+
+async function scanProject() {
+  const path = document.getElementById('scan-path').value.trim();
+  if (!path) { alert('Enter a project path'); return; }
+  log(`Scanning: ${path}`, 'info');
+  try {
+    const r = await api(BRAIN, '/project/scan', 'POST', { project_root: path });
+    activeProjectId = r.project_id;
+    log(`Scan done — ${r.chunks_generated} chunks, project ${r.project_id.slice(0,8)}`, 'ok');
+    await refreshAll();
+  } catch(e) {
+    log(`Scan failed: ${e.message}`, 'warn');
+  }
+}
+
+// ── Graph ─────────────────────────────────────────────────────────
+
+async function buildGraph() {
+  log('Building call graph (AST)...', 'info');
+  try {
+    const r = await api(RUST, '/graph/build', 'POST', {});
+    log(`Graph built — ${r.nodes} nodes, ${r.new_edges_detected} new edges`, 'ok');
+    await loadGraph();
+  } catch {}
+}
+
+async function loadGraph() {
+  try {
+    const data = await api(RUST, '/graph/all');
+    graphData = data;
+    document.getElementById('graph-count').textContent =
+      `${data.node_count} nodes · ${data.edge_count} edges`;
+    renderGraph(data);
+  } catch {}
+}
+
+function renderGraph(data) {
+  const svg = d3.select('#graph-svg');
+  svg.selectAll('*').remove();
+
+  const el = document.getElementById('graph-svg');
+  const W = el.clientWidth || 800;
+  const H = el.clientHeight || 600;
+
+  if (!data.nodes?.length) {
+    svg.append('text').attr('x', W/2).attr('y', H/2)
+      .attr('text-anchor','middle').attr('fill','#586069')
+      .attr('font-family','JetBrains Mono,monospace').attr('font-size',12)
+      .text('No graph data — scan a project and click Build Graph');
+    return;
+  }
+
+  svg.append('defs').append('marker')
+    .attr('id','arrow').attr('viewBox','0 -4 8 8')
+    .attr('refX',16).attr('refY',0)
+    .attr('markerWidth',6).attr('markerHeight',6)
+    .attr('orient','auto')
+    .append('path').attr('d','M0,-4L8,0L0,4').attr('fill','#1c2333');
+
+  const g = svg.append('g');
+
+  // Zoom + pan
+  svg.call(d3.zoom().scaleExtent([0.2, 3]).on('zoom', e => g.attr('transform', e.transform)));
+
+  const edgeColor = type => ({
+    calls: 'var(--calls)', imports: 'var(--imports)',
+    implements: 'var(--implements)', extends: '#f59e0b',
+  }[type] || '#444');
+
+  const nodes = data.nodes.map(n => ({...n}));
+  const links = (data.edges || []).map(e => ({
+    source: nodes.find(n => n.chunk_id === e.from_chunk_id),
+    target: nodes.find(n => n.chunk_id === e.to_chunk_id),
+    type: e.edge_type,
+  })).filter(e => e.source && e.target);
+
+  simulation = d3.forceSimulation(nodes)
+    .force('link', d3.forceLink(links).id(d => d.chunk_id).distance(80).strength(0.4))
+    .force('charge', d3.forceManyBody().strength(-200))
+    .force('center', d3.forceCenter(W/2, H/2))
+    .force('collision', d3.forceCollide(20));
+
+  const link = g.append('g').selectAll('line').data(links).enter().append('line')
+    .attr('stroke', d => edgeColor(d.type))
+    .attr('stroke-opacity', 0.5)
+    .attr('stroke-width', 1.2)
+    .attr('marker-end', 'url(#arrow)');
+
+  const nodeG = g.append('g').selectAll('g').data(nodes).enter().append('g')
+    .attr('cursor', 'pointer')
+    .call(d3.drag()
+      .on('start', (e,d) => { if(!e.active) simulation.alphaTarget(0.3).restart(); d.fx=d.x; d.fy=d.y; })
+      .on('drag',  (e,d) => { d.fx=e.x; d.fy=e.y; })
+      .on('end',   (e,d) => { if(!e.active) simulation.alphaTarget(0); d.fx=null; d.fy=null; })
+    )
+    .on('click', (e,d) => showChunkDetail(d))
+    .on('mouseover', (e,d) => {
+      const t = document.getElementById('tooltip');
+      t.style.display='block'; t.style.left=(e.clientX+12)+'px'; t.style.top=(e.clientY-8)+'px';
+      t.textContent = `${d.name}  ·  ${d.file_path}`;
+    })
+    .on('mouseout', () => { document.getElementById('tooltip').style.display='none'; });
+
+  nodeG.append('circle')
+    .attr('r', 8)
+    .attr('fill', d => {
+      const t = d.chunk_type || '';
+      if (t.includes('Function')) return '#0d1117';
+      if (t.includes('Class') || t.includes('Struct')) return '#0d1117';
+      return '#0d1117';
+    })
+    .attr('stroke', d => {
+      const t = d.chunk_type || '';
+      if (t.includes('Function')) return 'var(--accent)';
+      if (t.includes('Class') || t.includes('Struct')) return 'var(--accent2)';
+      if (t.includes('Impl')) return 'var(--implements)';
+      return '#444';
+    })
+    .attr('stroke-width', 1.5);
+
+  nodeG.append('text')
+    .attr('dy', 20)
+    .attr('text-anchor', 'middle')
+    .attr('font-size', 9)
+    .attr('font-family', 'JetBrains Mono, monospace')
+    .attr('fill', '#586069')
+    .text(d => d.name.length > 14 ? d.name.slice(0,12)+'..' : d.name);
+
+  simulation.on('tick', () => {
+    link.attr('x1', d => d.source.x).attr('y1', d => d.source.y)
+        .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+    nodeG.attr('transform', d => `translate(${d.x},${d.y})`);
+  });
+}
+
+// ── Chunk detail ──────────────────────────────────────────────────
+
+async function showChunkDetail(node) {
+  switchTab('chunk');
+  const detail = document.getElementById('chunk-detail');
+  detail.innerHTML = `<div class="loading"><div class="spinner"></div></div>`;
+  try {
+    const edges = await api(RUST, `/graph/chunk/${node.chunk_id}`);
+    const edgeColor = t => ({calls:'#00e5a0',imports:'#0066ff',implements:'#a855f7'}[t] || '#666');
+    const edgeList = (edges.edges||[]).map(e => {
+      const isOut = e.from_chunk_id === node.chunk_id;
+      const other = isOut ? e.to_chunk_name : e.from_chunk_name;
+      const dir = isOut ? '→' : '←';
+      return `<div class="edge-item">
+        <span class="edge-type-badge" style="background:${edgeColor(e.edge_type)}22;color:${edgeColor(e.edge_type)}">${e.edge_type}</span>
+        <span style="color:var(--text-dim)">${dir}</span>
+        <span style="color:var(--text-bright)">${other}</span>
+      </div>`;
+    }).join('') || '<div style="color:var(--text-dim);padding:4px">No edges</div>';
+
+    const shortContent = (node.content || '').slice(0, 600) + ((node.content||'').length > 600 ? '\n...' : '');
+    detail.innerHTML = `
+      <h3>${node.name}</h3>
+      <div class="chunk-meta">
+        📄 ${node.file_path}<br>
+        🏷️ ${node.chunk_type || '?'}  ·  ${node.language || '?'}
+      </div>
+      <div class="chunk-code">${escHtml(shortContent)}</div>
+      <div class="edges-list">
+        <div style="color:var(--text-dim);font-size:9px;letter-spacing:1px;text-transform:uppercase;margin:8px 0 4px">
+          Dependencies (${(edges.edges||[]).length})
+        </div>
+        ${edgeList}
+      </div>`;
+  } catch {
+    detail.innerHTML = `<div style="color:var(--warn)">Failed to load chunk detail</div>`;
+  }
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Task runner ───────────────────────────────────────────────────
+
+async function runTask() {
+  const task = document.getElementById('task-input').value.trim();
+  const agent = document.getElementById('agent-select').value;
+  if (!task) { alert('Enter a task description'); return; }
+
+  switchTab('activity');
+  log(`Task started [${agent}]: ${task.slice(0,60)}`, 'info');
+
+  const resultBox = document.getElementById('task-result');
+  resultBox.innerHTML = '<div class="loading"><div class="spinner"></div><span>Running LangGraph pipeline...</span></div>';
+
+  try {
+    const r = await api(BRAIN, '/task', 'POST', { task, agent_type: agent });
+    const valid = r.validated;
+    const retries = r.retries_used || 0;
+    log(`Task complete — valid=${valid}, retries=${retries}`, valid ? 'ok' : 'warn');
+
+    document.getElementById('task-result').innerHTML = `
+      <div style="padding:10px 12px;border-bottom:1px solid var(--border);display:flex;gap:12px;font-size:10px">
+        <span style="color:${valid?'var(--accent)':'var(--warn)'}">${valid ? '✓ Validated' : '✗ Not validated'}</span>
+        <span style="color:var(--text-dim)">Retries: ${retries}/2</span>
+        <span style="color:var(--text-dim)">Session: ${(r.session_id||'').slice(0,8)}</span>
+      </div>
+      ${r.warnings?.length ? `<div style="padding:6px 12px;color:var(--warn);font-size:10px">${r.warnings.join('<br>')}</div>` : ''}
+      <div style="padding:6px 12px;font-size:10px;color:var(--text-dim);border-bottom:1px solid var(--border)">
+        Guardian: ${r.guardian_notes || ''}
+      </div>
+      <pre class="result-box">${escHtml(r.result || '')}</pre>`;
+
+    switchTab('task');
+  } catch(e) {
+    log(`Task failed: ${e.message}`, 'warn');
+    document.getElementById('task-result').innerHTML =
+      `<div style="padding:12px;color:var(--warn)">${escHtml(e.message)}</div>`;
+  }
+}
+
+// ── Errors ────────────────────────────────────────────────────────
+
+async function loadErrors() {
+  try {
+    const errors = await api(RUST, '/error/recent');
+    const list = document.getElementById('error-list');
+    if (!errors?.length) {
+      list.innerHTML = '<div style="padding:16px;color:var(--text-dim)">No errors logged.</div>';
+      return;
+    }
+    list.innerHTML = errors.map(e => `
+      <div class="error-item">
+        <div class="error-type">${e.error_type}</div>
+        <div class="error-chunk">chunk: ${e.matched_chunk_name || 'unlinked'}</div>
+        <div class="error-file">${e.matched_file || ''} ${e.matched_line ? ':'+e.matched_line : ''}</div>
+      </div>`).join('');
+  } catch {}
+}
+
+// ── Refresh all ───────────────────────────────────────────────────
+
+async function refreshAll() {
+  await checkStatus();
+  await loadStats();
+  await loadProjects();
+  await loadGraph();
+  await loadErrors();
+}
+
+// ── Init ──────────────────────────────────────────────────────────
+
+window.addEventListener('resize', () => {
+  if (graphData.nodes?.length) renderGraph(graphData);
+});
+
+refreshAll();
+setInterval(checkStatus, 10000);
+setInterval(loadStats, 15000);
+</script>
+</body>
+</html>

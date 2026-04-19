@@ -1,0 +1,36 @@
+# MVP Python Brain — Intelligence Layer
+# Handles: agents, LLMs, memory, context retrieval, Guardian validation
+
+# ── Web Framework ─────────────────────────────────────────────────
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+
+# ── LLM Orchestration ────────────────────────────────────────────
+langchain==0.3.0
+langchain-core==0.3.0
+langchain-google-genai==2.0.0
+langchain-groq==0.2.0
+langgraph==0.2.0
+
+# ── LLM Providers ────────────────────────────────────────────────
+google-generativeai==0.8.0
+groq==0.11.0
+
+# ── Memory ────────────────────────────────────────────────────────
+chromadb==0.5.15
+zep-cloud==2.0.0
+
+# ── Embeddings ───────────────────────────────────────────────────
+sentence-transformers==3.1.1
+
+# ── Data / Schema ─────────────────────────────────────────────────
+pydantic==2.9.2
+pydantic-settings==2.5.2
+
+# ── HTTP Client (talk to Rust Core) ──────────────────────────────
+httpx==0.27.2
+
+# ── Utilities ─────────────────────────────────────────────────────
+python-dotenv==1.0.1
+tenacity==9.0.0        # retry logic for LLM calls
+tiktoken==0.7.0        # token counting for context budget

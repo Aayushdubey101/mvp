@@ -1,0 +1,62 @@
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# VS Code workspace settings (uncomment if you do not want to commit local settings)
+# .vscode/
+
+# Logs
+*.log
+
+# Environment and local secrets
+.env
+.env.*
+!.env.example
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Python virtual environments
+.venv/
+venv/
+env/
+ENV/
+.python-version
+uv.lock
+
+# Python tooling caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.pyre/
+.hypothesis/
+.ipynb_checkpoints/
+
+# Python build artifacts
+build/
+dist/
+.eggs/
+*.egg-info/
+pip-wheel-metadata/
+chroma_db/
+
+# Coverage reports
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Rust build outputs
+target/
+
+# Local databases and temp files
+*.db
+*.sqlite
+*.sqlite3
+*.tmp
+tmp/
+temp/
