@@ -4,7 +4,9 @@ mod graph;
 mod state;
 mod api;
 mod watcher;
-mod error_linker;  // Phase 2
+mod error_linker;
+mod embedding;   // Phase 4: cosine similarity search
+mod diff;        // Phase 4: diff-aware guardian + graph export
 
 use anyhow::Result;
 use tracing::info;
@@ -24,15 +26,13 @@ async fn main() -> Result<()> {
         )
         .init();
 
-    info!("🧠 MVP Core Engine v0.2.0 starting...");
+    info!("🧠 MVP Core Engine v0.4.0 starting...");
 
-    // Initialize the shared Project Brain (persistent SQLite)
     let brain = Arc::new(RwLock::new(
         ProjectBrain::new("mvp_state.db").await?
     ));
     info!("✅ Project Brain initialized");
 
-    // Start file watcher in background
     let brain_watcher = brain.clone();
     tokio::spawn(async move {
         if let Err(e) = watcher::start_watcher(brain_watcher).await {
@@ -41,20 +41,16 @@ async fn main() -> Result<()> {
     });
     info!("👁️  File watcher started");
 
-    // Start Axum API
     let app = create_router(brain.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:8080").await?;
 
-    info!("🚀 Rust Core API on http://127.0.0.1:8080");
-    info!("📡 Endpoints:");
-    info!("   POST /scan             — scan a project");
-    info!("   POST /chunks/search    — search chunks by name");
-    info!("   POST /graph/build      — build call graph");
-    info!("   GET  /graph/all        — full graph JSON");
-    info!("   GET  /graph/chunk/:id  — edges for a chunk");
-    info!("   POST /error/submit     — link runtime error to chunk");
-    info!("   GET  /error/recent     — last 20 linked errors");
-    info!("   GET  /stats            — brain stats");
+    info!("🚀 Rust Core API v0.4.0 on http://127.0.0.1:8080");
+    info!("   Phase 4 endpoints:");
+    info!("   POST /chunks/embed       — store embedding for a chunk");
+    info!("   POST /chunks/similar     — cosine similarity search");
+    info!("   POST /diff/compute       — compute unified diff");
+    info!("   GET  /graph/export/dot   — export graph as DOT");
+    info!("   GET  /graph/export/json  — export graph as JSON");
 
     axum::serve(listener, app).await?;
     Ok(())

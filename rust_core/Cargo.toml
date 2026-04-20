@@ -1,6 +1,6 @@
 [package]
 name = "mvp_core"
-version = "0.2.0"
+version = "0.4.0"
 edition = "2021"
 
 [[bin]]
@@ -51,7 +51,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 anyhow = "1"
 thiserror = "1"
 
-# Regex (Phase 2 — error linker)
+# Regex
 regex = "1"
 
 # Time
@@ -63,8 +63,11 @@ uuid = { version = "1", features = ["v4", "serde"] }
 # Streams
 tokio-stream = "0.1"
 
-# CLI (Phase 2)
+# CLI
 clap = { version = "4", features = ["derive"] }
+
+# Phase 4: diff computation (graph export + diff-aware guardian)
+similar = "2"
 
 [profile.release]
 opt-level = 3

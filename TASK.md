@@ -28,36 +28,58 @@ uv run python cli.py --help
 
 ---
 
-## CURRENT STATUS: PHASE 3 COMPLETE ✅
+## CURRENT STATUS: PHASE 4 COMPLETE ✅
 
 ### RUST CORE — C:\claude_work\mvp\rust_core\
-| File | Status | What changed in Phase 3 |
-|------|--------|--------------------------|
-| Cargo.toml | ✅ v0.3.0 | No new deps (regex+clap from P2 sufficient) |
-| src/main.rs | ✅ | Unchanged |
-| src/state/mod.rs | ✅ | Full multi-project: project_id on ALL tables, register_project(), list_projects(), set_active_project(), ProjectRecord |
-| src/scanner/mod.rs | ✅ | Takes project_id parameter, scopes files per project |
-| src/chunker/mod.rs | ✅ | Takes project_id, passes it to all chunks |
-| src/graph/mod.rs | ✅ | **Tree-sitter AST CallAnalyzer** — walks call_expression/call nodes in Rust/Python/JS/TS ASTs, replaces text-pattern matching |
-| src/api/mod.rs | ✅ | Added /projects (GET), /projects/switch (POST), scan now returns project_id |
-| src/error_linker/mod.rs | ✅ | project_id aware |
+| File | Status | Phase |
+|------|--------|-------|
+| Cargo.toml | ✅ v0.4.0 | P4: added `similar = "2"` |
+| src/main.rs | ✅ | P4: declares embedding + diff modules |
+| src/state/mod.rs | ✅ | P4: embedding schema, store_chunk_embedding(), search_chunks_similar(), embedding_count() in stats |
+| src/scanner/mod.rs | ✅ | P3 |
+| src/chunker/mod.rs | ✅ | P3 |
+| src/graph/mod.rs | ✅ | P3: tree-sitter AST CallAnalyzer |
+| src/api/mod.rs | ✅ | P4: POST /chunks/embed, POST /chunks/similar, POST /diff/compute, GET /graph/export/dot, GET /graph/export/json |
+| src/watcher/mod.rs | ✅ | P1 |
+| src/error_linker/mod.rs | ✅ | P3 |
+| src/embedding/mod.rs | ✅ NEW P4 | Cosine similarity, SQLite BLOB storage, floats_to_bytes/bytes_to_floats |
+| src/diff/mod.rs | ✅ NEW P4 | compute_diff() via `similar` crate, graph_to_dot() DOT exporter |
 
 ### PYTHON BRAIN — C:\claude_work\mvp\python_brain\
-| File | Status | What changed in Phase 3 |
-|------|--------|--------------------------|
-| pyproject.toml | ✅ v0.3.0 | Version bump |
-| main.py | ✅ | TaskResponse has retries_used, /projects endpoints |
-| core_client.py | ✅ | Added list_projects(), switch_project() |
-| cli.py | ✅ | Added `mvp project list/switch`, retries display |
-| agents/orchestrator.py | ✅ | **LangGraph StateGraph** — 6 nodes: retrieve_context → create_session → execute_agent → validate → (self_heal loop) → store_memory |
-| agents/security.py | ✅ | Unchanged |
-| guardian/agent.py | ✅ | Unchanged |
-| All other files | ✅ | Unchanged |
+| File | Status | Phase |
+|------|--------|-------|
+| pyproject.toml | ✅ v0.4.0 | P4 |
+| main.py | ✅ | P4: auto_embed, /project/embed, old_content diff-aware Guardian |
+| core_client.py | ✅ | P4: store_embedding(), search_chunks_similar(), compute_diff(), export_graph_dot/json(), get_graph_all() |
+| cli.py | ✅ | P4: embed cmd, --no-embed flag, --old-file diff flag, graph export, diff cmd, parallel agent |
+| agents/orchestrator.py | ✅ | P4: agent_type="parallel" runs CoderAgent+SecurityAgent via asyncio.gather() |
+| agents/coder.py | ✅ | P1 |
+| agents/debugger.py | ✅ | P2 |
+| agents/refactor.py | ✅ | P2 |
+| agents/security.py | ✅ | P2 |
+| guardian/agent.py | ✅ | P4: diff-aware validation (diff_chain + full_chain), skips if 0 lines changed |
+| memory/chroma_store.py | ✅ | P1 |
+| context/retriever.py | ✅ | P4: tries /chunks/similar first, falls back to LIKE |
+| session/manager.py | ✅ | P2 |
+| embedding/indexer.py | ✅ NEW P4 | EmbeddingIndexer: lazy model load, batch index_project(), embed_query() |
+| embedding/__init__.py | ✅ NEW P4 | |
 
 ### DASHBOARD — C:\claude_work\mvp\dashboard\
 | File | Status | Purpose |
 |------|--------|---------|
-| index.html | ✅ NEW | Full React-less D3 dashboard — graph viz, task runner, error feed, chunk inspector, project switcher |
+| index.html | ✅ P3 | D3 force graph, task runner, project switcher, error feed, chunk inspector |
+
+### VSCODE EXTENSION — C:\claude_work\mvp\vscode_extension\
+| File | Status | Purpose |
+|------|--------|---------|
+| package.json | ✅ NEW P4 | Extension manifest, commands, keybindings |
+| extension.js | ✅ NEW P4 | Main entry — registers all commands |
+| src/mvpClient.js | ✅ NEW P4 | HTTP client to Brain (:8000) and Core (:8080) |
+| src/taskPanel.js | ✅ NEW P4 | Webview panel — task runner UI inside VSCode |
+| src/graphPanel.js | ✅ NEW P4 | Webview panel — D3 graph inside VSCode |
+| src/chunkDecorator.js | ✅ NEW P4 | Inline decorations — highlights chunks and shows call edges |
+| src/statusBar.js | ✅ NEW P4 | Status bar item showing active project + Brain status |
+| README.md | ✅ NEW P4 | Install + usage instructions |
 
 ---
 
@@ -67,7 +89,6 @@ uv run python cli.py --help
 ```bash
 cd C:\claude_work\mvp\rust_core
 cargo run
-# API on http://127.0.0.1:8080
 ```
 
 ### Terminal 2 — Python Brain
@@ -76,50 +97,82 @@ cd C:\claude_work\mvp\python_brain
 cp .env.example .env    # add GOOGLE_API_KEY
 uv venv && uv sync
 uv run python main.py
-# API on http://127.0.0.1:8000
 ```
 
 ### Dashboard
 ```bash
-# Open in browser (no server needed — plain HTML)
 start C:\claude_work\mvp\dashboard\index.html
 ```
 
-### CLI
+### CLI (full reference)
 ```bash
-uv run python cli.py scan C:/myproject
-uv run python cli.py task "Add error handling to login" --agent coder
-uv run python cli.py project list
-uv run python cli.py project switch <project_id>
+uv run python cli.py scan C:/myproject            # scan + auto-embed
+uv run python cli.py scan C:/myproject --no-embed # scan without embedding
+uv run python cli.py embed <project_id>           # embed manually
+uv run python cli.py task "fix login bug" --agent coder
+uv run python cli.py task "review code" --agent parallel  # coder+security simultaneously
+uv run python cli.py task "refactor auth" --agent refactor --old-file auth.py
 uv run python cli.py graph build
 uv run python cli.py graph show
+uv run python cli.py graph export --format dot --output graph.dot
+uv run python cli.py graph export --format json --output graph.json
+uv run python cli.py diff old.py new.py
+uv run python cli.py project list
+uv run python cli.py project switch <id>
 uv run python cli.py error submit "panic at src/main.rs:42"
+uv run python cli.py error recent
 uv run python cli.py stats
+```
+
+### VSCode Extension
+```bash
+cd C:\claude_work\mvp\vscode_extension
+npm install
+# Press F5 in VSCode to launch Extension Development Host
+# OR: package with vsce
+npm install -g @vscode/vsce
+vsce package          # produces mvp-*.vsix
+code --install-extension mvp-*.vsix
 ```
 
 ---
 
-## LANGGRAPH FLOW (Phase 3 Orchestrator)
+## FULL ARCHITECTURE (Phase 4)
 
 ```
-retrieve_context
-      │
-create_session
-      │
-execute_agent ◄──────────────────────────────┐
-      │                                       │
-   validate                                   │
-      │                                       │
-   ┌──┴──────────────────────────┐            │
-   │                             │            │
- valid              invalid + retries < 2     │
-   │                             │            │
-store_memory              self_heal ──────────┘
-   │                     (enriches prompt with
-  END               Guardian's issues + correction)
+┌─────────────────────────────────────────────────────────────┐
+│  User Interfaces                                            │
+│  CLI (cli.py)  ·  Dashboard (index.html)  ·  VSCode Ext    │
+└───────────────────────┬─────────────────────────────────────┘
+                        │ HTTP
+┌───────────────────────▼─────────────────────────────────────┐
+│  Python Brain (FastAPI :8000)                               │
+│  LangGraph orchestrator                                     │
+│  ┌──────────────────────────────────────────────────────┐   │
+│  │ retrieve_context → create_session → execute_agent    │   │
+│  │   ↑ self_heal loop      ↓                            │   │
+│  │               validate (Guardian)                    │   │
+│  │                   ↓                                  │   │
+│  │              store_memory → END                      │   │
+│  └──────────────────────────────────────────────────────┘   │
+│  Parallel mode: CoderAgent + SecurityAgent via gather()     │
+│  Diff-aware Guardian: /diff/compute → validate delta only   │
+│  Embeddings: sentence-transformers → /chunks/embed          │
+│  Context: /chunks/similar (cosine) → fallback LIKE         │
+└───────────────────────┬─────────────────────────────────────┘
+                        │ HTTP
+┌───────────────────────▼─────────────────────────────────────┐
+│  Rust Core (Axum :8080)                                     │
+│  SQLite ProjectBrain (multi-project, per project_id)        │
+│  AST chunker (tree-sitter)                                  │
+│  Call graph (petgraph + tree-sitter call_expression)        │
+│  Embedding storage (BLOB cosine search)                     │
+│  Diff engine (similar crate)                                │
+│  Graph export (DOT + JSON)                                  │
+│  File watcher (notify)                                      │
+│  Error linker (regex → chunk by file+line)                  │
+└─────────────────────────────────────────────────────────────┘
 ```
-
-After MAX_RETRIES=2 exhausted, accepts best available output and stores.
 
 ---
 
@@ -131,15 +184,18 @@ After MAX_RETRIES=2 exhausted, accepts best available output and stores.
 5. Hash dedup — unchanged files/chunks never reprocessed
 6. 6000 token budget in ContextRetriever
 7. uv for Python package management
-8. AST call detection via tree-sitter (Phase 3 upgrade from text patterns)
-9. LangGraph state machine for orchestration (Phase 3)
-10. Self-healing: MAX_RETRIES=2, Guardian issues fed back into next prompt
+8. AST call detection via tree-sitter (P3)
+9. LangGraph state machine for orchestration (P3)
+10. Self-healing: MAX_RETRIES=2, Guardian issues fed back into next prompt (P3)
+11. Embedding-based semantic search with cosine similarity in Rust (P4)
+12. Parallel agents via asyncio.gather() — no blocking (P4)
+13. Diff-aware Guardian validates delta only, skips if unchanged (P4)
 
 ---
 
-## PHASE 4 IDEAS (future)
-1. VSCode extension — show chunk edges inline, run tasks from editor
-2. Embedding-based chunk search (replace LIKE query with cosine similarity in Rust)
-3. LangGraph multi-agent parallelism — run coder + security simultaneously
-4. Diff-aware Guardian — only validate changed lines, not whole file
-5. Export graph as JSON/DOT for external visualization tools
+## PHASE 5 IDEAS (future)
+1. Streaming responses — SSE from Brain to dashboard/CLI for live agent output
+2. Agent memory fine-tuning — weight recent validated outputs higher in ChromaDB retrieval
+3. GitHub integration — auto-scan on git pull, link errors to commits
+4. Test generation agent — AgentType="tester" generates pytest/cargo test from chunk
+5. Benchmark suite — measure Guardian accuracy, self-heal rate, context retrieval precision

@@ -1,0 +1,109 @@
+{
+  "name": "mvp-sdk",
+  "displayName": "MVP — Project Intelligence SDK",
+  "description": "Run MVP agents, inspect chunk edges, and validate code directly from VS Code",
+  "version": "0.4.0",
+  "publisher": "mvp-sdk",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["AI", "Other"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "mvp.scanProject",
+        "title": "MVP: Scan Current Project"
+      },
+      {
+        "command": "mvp.runTask",
+        "title": "MVP: Run Task on Selection"
+      },
+      {
+        "command": "mvp.runParallel",
+        "title": "MVP: Run Parallel (Coder + Security)"
+      },
+      {
+        "command": "mvp.showChunkEdges",
+        "title": "MVP: Show Chunk Edges for Current File"
+      },
+      {
+        "command": "mvp.showStats",
+        "title": "MVP: Show Brain Stats"
+      },
+      {
+        "command": "mvp.exportGraph",
+        "title": "MVP: Export Dependency Graph (DOT)"
+      },
+      {
+        "command": "mvp.openDashboard",
+        "title": "MVP: Open Dashboard"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "mvp.runTask",
+          "group": "mvp@1",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "mvp.runParallel",
+          "group": "mvp@2",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "mvp.showChunkEdges",
+          "group": "mvp@3"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "MVP SDK",
+      "properties": {
+        "mvp.rustCoreUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:8080",
+          "description": "URL of the MVP Rust Core API"
+        },
+        "mvp.pythonBrainUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:8000",
+          "description": "URL of the MVP Python Brain API"
+        },
+        "mvp.autoScanOnOpen": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically scan workspace when VS Code opens"
+        }
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "mvp-sidebar",
+          "title": "MVP Brain",
+          "icon": "$(brain)"
+        }
+      ]
+    },
+    "views": {
+      "mvp-sidebar": [
+        {
+          "type": "webview",
+          "id": "mvp.sidebarView",
+          "name": "Project Brain"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.0"
+  }
+}
